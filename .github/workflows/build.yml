@@ -18,7 +18,7 @@ jobs:
             echo "Mengekstrak $Z"
             mkdir -p src_zip
             unzip -q -o "$Z" -d src_zip
-            S=$(find src_zip -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -1)
+            S=$(find src_zip -name 'settings.gradle.kts' -o -name 'settings.gradle' | awk '{print length($0) " " $0}' | sort -n | head -1 | cut -d' ' -f2-)
             if [ -z "$S" ]; then echo "settings.gradle.kts tidak ada di dalam ZIP"; exit 1; fi
             echo "ROOT=$(dirname "$S")" >> "$GITHUB_ENV"
           else
