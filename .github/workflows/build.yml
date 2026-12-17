@@ -1,0 +1,55 @@
+name: Build Aivora APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cari proyek (ZIP di akar repo atau file langsung)
+        run: |
+          set -e
+          Z=$(ls -1 *.zip 2>/dev/null | head -1 || true)
+          if [ -n "$Z" ]; then
+            echo "Mengekstrak $Z"
+            mkdir -p src_zip
+            unzip -q -o "$Z" -d src_zip
+            S=$(find src_zip -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -1)
+            if [ -z "$S" ]; then echo "settings.gradle.kts tidak ada di dalam ZIP"; exit 1; fi
+            echo "ROOT=$(dirname "$S")" >> "$GITHUB_ENV"
+          else
+            echo "ROOT=." >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Build APK
+        run: |
+          cd "$ROOT"
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Kumpulkan APK
+        run: |
+          mkdir -p out
+          APK=$(find "$ROOT" -path '*outputs/apk/debug/*.apk' | head -1)
+          if [ -z "$APK" ]; then echo "APK tidak ditemukan"; exit 1; fi
+          cp "$APK" out/Aivora.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aivora-APK
+          path: out/Aivora.apk
